@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Облачный Сейф</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-1: #0b1020;
+      --bg-2: #151d36;
+      --card: rgba(255, 255, 255, 0.055);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --danger: #ef4444;
+      --success: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #1e294b 0%, var(--bg-1) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 20px;
+      padding: 26px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+    #loginView {
+      max-width: 400px;
+      align-self: center;
+    }
+    #appView {
+      max-width: 900px;
+      display: none;
+      align-self: flex-start;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+    .input-group {
+      position: relative;
+      margin-bottom: 12px;
+    }
+    input[type="email"],
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.32);
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      border-color: var(--accent);
+    }
+    .toggle-pass {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 4px 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .toggle-pass:hover { color: #fff; }
+    button {
+      padding: 11px 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+      margin-top: 4px;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.34); }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dropzone {
+      border: 2px dashed rgba(99, 102, 241, 0.55);
+      border-radius: 16px;
+      padding: 28px 16px;
+      text-align: center;
+      background: rgba(99, 102, 241, 0.07);
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .dropzone:hover,
+    .dropzone.dragover {
+      background: rgba(99, 102, 241, 0.18);
+      border-color: #818cf8;
+    }
+    .drop-title {
+      font-weight: 600;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .toolbar input {
+      flex: 1;
+      min-width: 200px;
+    }
+    .status {
+      font-size: 13px;
+      margin-bottom: 14px;
+      min-height: 18px;
+      color: #93c5fd;
+    }
+    .status.error { color: #fca5a5; }
+    .status.ok { color: var(--success); }
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+    .file-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .file-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .file-info { min-width: 0; flex: 1; }
+    .file-name {
+      font-weight: 500;
+      font-size: 15px;
+      word-break: break-word;
+      margin-bottom: 3px;
+    }
+    .file-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .file-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .file-actions button {
+      padding: 8px 12px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+    .empty {
+      text-align: center;
+      color: #64748b;
+      padding: 36px 0;
+      font-size: 15px;
+    }
+    @media (max-width: 560px) {
+      .card { padding: 18px; }
+      .file-actions { width: 100%; }
+      .file-actions button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loginView" class="card">
+    <h1>🔒 Облачный Сейф</h1>
+    <p class="sub">Вход в личное хранилище</p>
+    <form id="loginForm">
+      <div class="input-group">
+        <input type="email" id="emailInput" placeholder="Логин (email)" autocomplete="username" required />
+      </div>
+      <div class="input-group">
+        <input type="password" id="passInput" placeholder="Пароль" autocomplete="current-password" required style="padding-right: 76px;" />
+        <button type="button" class="toggle-pass" id="togglePassBtn">Показать</button>
+      </div>
+      <button type="submit" class="btn-primary" id="loginBtn">Войти</button>
+    </form>
+    <p id="loginStatus" class="status error" style="margin-top: 12px; margin-bottom: 0;"></p>
+  </div>
+
+  <div id="appView" class="card">
+    <div class="topbar">
+      <div>
+        <h1>☁️ Облачный Сейф</h1>
+        <div id="storageStats" class="file-meta">Загрузка списка...</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn-ghost" id="refreshBtn">Обновить</button>
+        <button class="btn-danger" id="logoutBtn">Выйти</button>
+      </div>
+    </div>
+
+    <div id="dropzone" class="dropzone">
+      <div class="drop-title">Перетащи файлы сюда или нажми, чтобы выбрать</div>
+      <div class="file-meta">Любые форматы • до 50 МБ на один файл (всего бесплатно 1 ГБ)</div>
+      <input type="file" id="fileInput" multiple hidden />
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="Поиск по названию файла..." />
+    </div>
+
+    <div id="appStatus" class="status"></div>
+    <div id="fileList" class="file-list"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://ovwpnwafzmzghdwktkbc.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_mbKybaveoPf4XZFUpFnneQ_mZn6akwp';
+    const BUCKET = 'vault';
+
+    const loginView = document.getElementById('loginView');
+    const appView = document.getElementById('appView');
+    const loginStatus = document.getElementById('loginStatus');
+    const loginBtn = document.getElementById('loginBtn');
+    const appStatus = document.getElementById('appStatus');
+    const fileListEl = document.getElementById('fileList');
+    const searchInput = document.getElementById('searchInput');
+    const emailInput = document.getElementById('emailInput');
+    const passInput = document.getElementById('passInput');
+    const togglePassBtn = document.getElementById('togglePassBtn');
+
+    togglePassBtn.addEventListener('click', () => {
+      const hidden = passInput.type === 'password';
+      passInput.type = hidden ? 'text' : 'password';
+      togglePassBtn.textContent = hidden ? 'Скрыть' : 'Показать';
+    });
+
+    if (!window.supabase) {
+      loginStatus.textContent = 'Не удалось загрузить библиотеку Supabase. Проверь интернет или отключи блокировщик.';
+      throw new Error('Supabase SDK not loaded');
+    }
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let allFiles = [];
+
+    function encodeName(name) {
+      const bytes = new TextEncoder().encode(name);
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeName(storageKey) {
+      const parts = storageKey.split('.');
+      if (parts[0] === 'v1' && parts.length === 3) {
+        try {
+          let b64 = parts[2].replace(/-/g, '+').replace(/_/g, '/');
+          while (b64.length % 4) b64 += '=';
+          const bin = atob(b64);
+          const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+          return new TextDecoder().decode(bytes);
+        } catch {
+          return storageKey;
+        }
+      }
+      return storageKey;
+    }
+
+    function getFileIcon(name) {
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) return '🖼️';
+      if (['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(ext)) return '🎬';
+      if (['mp3', 'wav', 'ogg', 'flac', 'm4a'].includes(ext)) return '🎵';
+      if (['pdf'].includes(ext)) return '📕';
+      if (['doc', 'docx', 'txt', 'rtf', 'md'].includes(ext)) return '📄';
+      if (['xls', 'xlsx', 'csv'].includes(ext)) return '📊';
+      if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return '📦';
+      if (['exe', 'apk', 'dmg', 'msi'].includes(ext)) return '⚙️';
+      return '📁';
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '0 Б';
+      const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+      let i = 0;
+      while (bytes >= 1024 && i < units.length - 1) {
+        bytes /= 1024;
+        i++;
+      }
+      return bytes.toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function setStatus(msg, type = '') {
+      appStatus.textContent = msg;
+      appStatus.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    const savedEmail = localStorage.getItem('vault_email');
+    if (savedEmail) emailInput.value = savedEmail;
+
+    async function checkSession() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        loginView.style.display = 'none';
+        appView.style.display = 'block';
+        loadFiles();
+      } else {
+        loginView.style.display = 'block';
+        appView.style.display = 'none';
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginBtn.disabled = true;
+      loginStatus.textContent = 'Проверка...';
+      loginStatus.className = 'status';
+      const email = emailInput.value.trim();
+      const password = passInput.value;
+
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      loginBtn.disabled = false;
+
+      if (error) {
+        loginStatus.className = 'status error';
+        if (error.message && error.message.toLowerCase().includes('invalid login')) {
+          loginStatus.textContent = 'Неверный логин или пароль';
+        } else {
+          loginStatus.textContent = 'Ошибка входа: ' + error.message;
+        }
+      } else {
+        localStorage.setItem('vault_email', email);
+        passInput.value = '';
+        loginStatus.textContent = '';
+        checkSession();
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      allFiles = [];
+      checkSession();
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', loadFiles);
+
+    async function loadFiles() {
+      setStatus('Обновление списка...');
+      const { data, error } = await sb.storage.from(BUCKET).list('', {
+        limit: 500,
+        sortBy: { column: 'created_at', order: 'desc' }
+      });
+      if (error) {
+        setStatus('Ошибка загрузки списка: ' + error.message, 'error');
+        return;
+      }
+      allFiles = (data || []).filter(f => f.name !== '.emptyFolderPlaceholder');
+      const totalBytes = allFiles.reduce((acc, f) => acc + (f.metadata?.size || 0), 0);
+      document.getElementById('storageStats').textContent =
+        `Файлов: ${allFiles.length} • Занято: ${formatSize(totalBytes)}`;
+      setStatus('');
+      renderFiles();
+    }
+
+    function renderFiles() {
+      const query = searchInput.value.trim().toLowerCase();
+      const filtered = allFiles.filter(f => decodeName(f.name).toLowerCase().includes(query));
+
+      if (!filtered.length) {
+        fileListEl.innerHTML = '<div class="empty">' +
+          (allFiles.length ? 'Ничего не найдено по запросу' : 'Файлов пока нет — закинь первый выше') +
+          '</div>';
+        return;
+      }
+
+      fileListEl.innerHTML = filtered.map(f => {
+        const displayName = decodeName(f.name);
+        const size = formatSize(f.metadata?.size || 0);
+        const date = f.created_at ? new Date(f.created_at).toLocaleString('ru-RU') : '';
+        const icon = getFileIcon(displayName);
+        return `
+          <div class="file-item" data-key="${escapeHtml(f.name)}">
+            <div class="file-left">
+              <div class="file-icon">${icon}</div>
+              <div class="file-info">
+                <div class="file-name">${escapeHtml(displayName)}</div>
+                <div class="file-meta">${size}${date ? ' • ' + date : ''}</div>
+              </div>
+            </div>
+            <div class="file-actions">
+              <button class="btn-ghost" data-action="open">Открыть</button>
+              <button class="btn-ghost" data-action="download">Скачать</button>
+              <button class="btn-danger" data-action="delete">Удалить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    fileListEl.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const item = btn.closest('.file-item');
+      const storageKey = item.dataset.key;
+      const action = btn.dataset.action;
+
+      if (action === 'open') {
+        await openFile(storageKey);
+      } else if (action === 'download') {
+        await downloadFile(storageKey);
+      } else if (action === 'delete') {
+        await deleteFile(storageKey);
+      }
+    });
+
+    searchInput.addEventListener('input', renderFiles);
+
+    async function uploadFiles(files) {
+      const list = Array.from(files);
+      let uploaded = 0;
+
+      for (let i = 0; i < list.length; i++) {
+        const file = list[i];
+        if (file.size > 50 * 1024 * 1024) {
+          setStatus(`Файл "${file.name}" больше 50 МБ (лимит бесплатного тарифа Supabase)`, 'error');
+          continue;
+        }
+        setStatus(`Загрузка (${i + 1}/${list.length}): ${file.name}...`);
+        const rnd = Math.random().toString(36).slice(2, 6);
+        const key = `v1.${Date.now()}_${rnd}.${encodeName(file.name)}`;
+        const { error } = await sb.storage.from(BUCKET).upload(key, file, { upsert: false });
+        if (error) {
+          setStatus(`Ошибка загрузки "${file.name}": ${error.message}`, 'error');
+          return;
+        }
+        uploaded++;
+      }
+
+      await loadFiles();
+      if (uploaded > 0) {
+        setStatus(`Успешно загружено: ${uploaded}`, 'ok');
+      }
+    }
+
+    async function openFile(storageKey) {
+      const displayName = decodeName(storageKey);
+      setStatus(`Открытие: ${displayName}...`);
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(storageKey, 300);
+      if (error || !data?.signedUrl) {
+        setStatus('Ошибка открытия: ' + (error?.message || 'нет ссылки'), 'error');
+        return;
+      }
+      window.open(data.signedUrl, '_blank', 'noopener');
+      setStatus('');
+    }
+
+    async function downloadFile(storageKey) {
+      const displayName = decodeName(storageKey);
+      setStatus(`Скачивание: ${displayName}...`);
+      const { data, error } = await sb.storage.from(BUCKET).download(storageKey);
+      if (error) {
+        setStatus('Ошибка скачивания: ' + error.message, 'error');
+        return;
+      }
+      const url = URL.createObjectURL(data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = displayName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatus('');
+    }
+
+    async function deleteFile(storageKey) {
+      const displayName = decodeName(storageKey);
+      if (!confirm(`Удалить "${displayName}"?`)) return;
+      setStatus(`Удаление: ${displayName}...`);
+      const { error } = await sb.storage.from(BUCKET).remove([storageKey]);
+      if (error) {
+        setStatus('Ошибка удаления: ' + error.message, 'error');
+        return;
+      }
+      await loadFiles();
+      setStatus(`Файл "${displayName}" удалён`, 'ok');
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) uploadFiles(fileInput.files);
+      fileInput.value = '';
+    });
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>
